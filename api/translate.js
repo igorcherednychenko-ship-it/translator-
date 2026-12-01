@@ -1,36 +1,31 @@
 module.exports = async (req, res) => {
   if (req.method !== "POST") {
-    return res.status(405).json({
-      error: "Method not allowed"
-    });
+    return res.status(405).json({ error: "Method not allowed" });
   }
 
   try {
     const { text } = req.body || {};
 
     if (!text || typeof text !== "string") {
+      return res.status(400).json({ error: "Введите текст" });
+    }
+
+    if (new TextEncoder().encode(text).length > 500) {
       return res.status(400).json({
-        error: "Введите текст"
+        error: "Максимум 500 байт за один перевод. Сократи текст."
       });
     }
 
-    if (text.length > 1000) {
-      return res.status(400).json({
-        error: "Слишком длинный текст. Раздели его на части."
-      });
-    }
+    const url = new URL("https://api.mymemory.translated.net/get");
+    url.searchParams.set("q", text);
+    url.searchParams.set("langpair", "ru|en");
 
-    const response = await fetch(
-      "https://api.mymemory.translated.net/get?q=" +
-      encodeURIComponent(text) +
-      "&langpair=auto|en"
-    );
-
+    const response = await fetch(url);
     const data = await response.json();
 
     if (data.responseStatus !== 200) {
       return res.status(502).json({
-        error: "Бесплатный сервис временно недоступен."
+        error: data.responseDetails || "Сервис перевода отклонил запрос"
       });
     }
 
@@ -40,7 +35,7 @@ module.exports = async (req, res) => {
 
   } catch (error) {
     return res.status(500).json({
-      error: "Ошибка сервера перевода."
+      error: error.message || "Ошибка сервера"
     });
   }
 };
